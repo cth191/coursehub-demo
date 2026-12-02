@@ -23,11 +23,11 @@ export default function App() {
   const [historyPage, setHistoryPage] = useState(1);
 
   const [historyData, setHistoryData] = useState({
-      items: [],
-      page: 1,
-      page_size: 10,
-      total: 0,
-      total_pages: 0
+    items: [],
+    page: 1,
+    page_size: 10,
+    total: 0,
+    total_pages: 0
   });
 
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -40,9 +40,13 @@ export default function App() {
       setLoading(true);
       setError("");
       try {
+        const params = new URLSearchParams();
+        if (onlyAvailable) params.set("available_only", "true");
+        const suffix = params.toString();
+        const sectionsPath = suffix ? `/sections?${suffix}` : "/sections";
         const [courseData, sectionData, enrollmentData] = await Promise.all([
           api("/courses", options),
-          api("/sections", options),
+          api(sectionsPath, options),
           api(`/students/${encodeURIComponent(studentId)}/enrollments`, options),
         ]);
         if (controller.signal.aborted) return;
@@ -61,51 +65,51 @@ export default function App() {
     }
     loadData();
     return () => controller.abort();
-  }, [studentId, refresh]);
+  }, [studentId, refresh, onlyAvailable]);
 
-  
+
   useEffect(() => {
-      const controller = new AbortController();
+    const controller = new AbortController();
 
-      async function loadHistory() {
-          setHistoryLoading(true);
-          setHistoryError("");
+    async function loadHistory() {
+      setHistoryLoading(true);
+      setHistoryError("");
 
-          try {
-              // Chuẩn bị các tham số gửi lên API
-              const params = new URLSearchParams({
-                  student_id: studentId,
-                  page: String(historyPage),
-                  page_size: "10"
-              });
+      try {
+        // Chuẩn bị các tham số gửi lên API
+        const params = new URLSearchParams({
+          student_id: studentId,
+          page: String(historyPage),
+          page_size: "10"
+        });
 
-              // Gọi API lấy lịch sử
-              const result = await api(
-                  `/enrollment-events?${params.toString()}`,
-                  { signal: controller.signal }
-              );
+        // Gọi API lấy lịch sử
+        const result = await api(
+          `/enrollment-events?${params.toString()}`,
+          { signal: controller.signal }
+        );
 
-              if (controller.signal.aborted) return;
+        if (controller.signal.aborted) return;
 
-              // Lưu kết quả vào state
-              setHistoryData(result);
+        // Lưu kết quả vào state
+        setHistoryData(result);
 
-          } catch (err) {
-              if (controller.signal.aborted) return;
+      } catch (err) {
+        if (controller.signal.aborted) return;
 
-              setHistoryError(err.message);
+        setHistoryError(err.message);
 
-          } finally {
-              if (!controller.signal.aborted) {
-                  setHistoryLoading(false);
-              }
-          }
+      } finally {
+        if (!controller.signal.aborted) {
+          setHistoryLoading(false);
+        }
       }
+    }
 
-      loadHistory();
+    loadHistory();
 
-      // Hủy request cũ khi component cập nhật hoặc bị tháo
-      return () => controller.abort();
+    // Hủy request cũ khi component cập nhật hoặc bị tháo
+    return () => controller.abort();
 
   }, [studentId, historyPage, refresh]);
 
@@ -166,34 +170,31 @@ export default function App() {
   ];
 
   const filterCourses = courses.filter((course) =>
-      targetCourseCodes.includes(course.code)
+    targetCourseCodes.includes(course.code)
   );
   const rows = sections.map((section) => ({
-      ...section,
+    ...section,
 
-      course_name:
-          courses.find(
-              (course) => course.code === section.course_code
-          )?.name ?? section.course_code,
+    course_name:
+      courses.find(
+        (course) => course.code === section.course_code
+      )?.name ?? section.course_code,
 
-      registered: enrollments.some(
-          (item) => item.class_section_id === section.class_id
-      )
+    registered: enrollments.some(
+      (item) => item.class_section_id === section.class_id
+    )
 
   })).filter((row) => (
-      // Lọc theo từ khóa
-      `${row.class_id} ${row.course_code} ${row.course_name}`
-          .toLowerCase()
-          .includes(keyword)
+    // Lọc theo từ khóa
+    `${row.class_id} ${row.course_code} ${row.course_name}`
+      .toLowerCase()
+      .includes(keyword)
 
-      // Lọc theo tình trạng còn chỗ
-      && (!onlyAvailable || row.remaining > 0)
-
-      // Lọc theo mã học phần
-      && (
-          !selectedCourseCode ||
-          row.course_code === selectedCourseCode
-      )
+    // Lọc theo mã học phần
+    && (
+      !selectedCourseCode ||
+      row.course_code === selectedCourseCode
+    )
   ));
   const disabled = loading || busy || Boolean(error);
 
@@ -210,15 +211,15 @@ export default function App() {
         nhập.
       </p>
       <StudentForm
-          value={draftId}
-          studentId={studentId}
-          onChange={setDraftId}
-          onSubmit={chooseStudent}
-          onRefresh={() =>
-              setRefresh((value) => value + 1)
-          }
-          disabled={busy}
-          loading={loading}
+        value={draftId}
+        studentId={studentId}
+        onChange={setDraftId}
+        onSubmit={chooseStudent}
+        onRefresh={() =>
+          setRefresh((value) => value + 1)
+        }
+        disabled={busy}
+        loading={loading}
       />
 
       <Notice kind={notice.kind}>{notice.text}</Notice>
@@ -237,28 +238,28 @@ export default function App() {
                 onChange={(e) => setSearch(e.target.value)}
               />
               <label htmlFor="course-filter">
-                  Lọc theo học phần
+                Lọc theo học phần
               </label>
 
               <select
-                  id="course-filter"
-                  value={selectedCourseCode}
-                  onChange={(e) =>
-                      setSelectedCourseCode(e.target.value)
-                  }
+                id="course-filter"
+                value={selectedCourseCode}
+                onChange={(e) =>
+                  setSelectedCourseCode(e.target.value)
+                }
               >
-                  <option value="">
-                      Tất cả học phần
-                  </option>
+                <option value="">
+                  Tất cả học phần
+                </option>
 
-                  {filterCourses.map((course) => (
-                      <option
-                          key={course.code}
-                          value={course.code}
-                      >
-                          {course.code} - {course.name}
-                      </option>
-                  ))}
+                {filterCourses.map((course) => (
+                  <option
+                    key={course.code}
+                    value={course.code}
+                  >
+                    {course.code} - {course.name}
+                  </option>
+                ))}
               </select>
               <label className="check">
                 <input
@@ -289,10 +290,10 @@ export default function App() {
         </div>
       )}
       <EnrollmentHistory
-          data={historyData}
-          loading={historyLoading}
-          error={historyError}
-          onPageChange={setHistoryPage}
+        data={historyData}
+        loading={historyLoading}
+        error={historyError}
+        onPageChange={setHistoryPage}
       />
       <footer>
         Số chỗ và đăng ký đều được đọc từ API; Backend quyết định tính hợp lệ.
