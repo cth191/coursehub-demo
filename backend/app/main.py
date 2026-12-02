@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, HTTPException, Query, Response, status
@@ -9,7 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .database import engine
+from .demo_guard import demo_read_only_guard
 from .schemas import EnrollmentCreate
+from .section_filters import filter_sections
 
 logger = logging.getLogger(__name__)
 
@@ -19,12 +22,24 @@ app = FastAPI(
     description="API thuc hanh Buoi 4 - transaction, locking va hieu nang",
 )
 
+app.middleware("http")(demo_read_only_guard)
+
+def _build_cors_origins() -> list[str]:
+    origins = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+    extra = os.getenv("CORS_ORIGINS", "")
+    for item in extra.split(","):
+        cleaned = item.strip().rstrip("/")
+        if cleaned and cleaned != "*" and cleaned not in origins:
+            origins.append(cleaned)
+    return origins
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
+    allow_origins=_build_cors_origins(),
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type"],
@@ -104,22 +119,23 @@ def get_course(course_code: str) -> dict[str, object]:
 #phần 3A
 @app.get("/sections")
 def list_sections(
+    course_code: str | None = None,
     available_only: bool = False,
 ) -> list[dict[str, object]]:
     sql = """
         SELECT class_id, course_code, capacity, enrolled, remaining
         FROM v_section_summary
+        ORDER BY class_id
     """
-    
-    if available_only:
-        sql += " WHERE remaining > 0"
-        
-    sql += " ORDER BY class_id"
-    
+
     with engine.connect() as connection:
         rows = connection.execute(text(sql)).mappings().all()
-        
-    return [dict(row) for row in rows]
+
+    return filter_sections(
+        [dict(row) for row in rows],
+        course_code=course_code,
+        available_only=available_only,
+    )
 
 #phần 3B
 @app.get("/students/{student_id}/enrollments")
